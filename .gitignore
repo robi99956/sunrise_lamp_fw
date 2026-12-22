@@ -1,0 +1,18 @@
+# Per-developer session continuity file. Never committed, never assumed to exist for anyone else.
+handoff.md
+
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Build output
+build/
+*.bin
+*.elf
+*.map

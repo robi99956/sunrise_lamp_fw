@@ -1,0 +1,73 @@
+# Sunrise lamp
+
+Firmware and hardware design for a sunrise-simulating wake-up lamp: a 5-channel (RGB + warm white +
+cool white) COB LED strip over a bed, driven by an ESP32-C3, with alarms configured from a phone
+over BLE.
+
+One-off personal project, single developer, no production deployment. Engineering shortcuts are
+acceptable and expected — **except** where they touch the physical build or the lamp's behaviour
+while someone is asleep. Those two exceptions are the whole reason the safety rules below exist.
+
+**Status:** hardware design settled, no firmware yet.
+
+## Where to find things
+
+Read [agent/index.md](agent/index.md) first — it is a routing table that says which document to
+read for the situation you are in. Do not read every document on every task.
+
+## Hard physical constraints
+
+These are facts about the built object. They are not negotiable from inside a code change.
+
+| | |
+|---|---|
+| Strip | COB RGB+CCT 5-in-1, 24 V, 20 W/m, 840 LED/m, Ra > 90, **common anode** |
+| Length | 1.4 m per strip, **up to two strips** driven together from one set of channels |
+| Worst-case load | 2.8 m × 20 W/m ≈ 56 W ≈ 2.4 A at 24 V; ~0.65 A per channel |
+| MCU | ESP32-C3 (LOLIN C3 Mini form factor) — **6 LEDC channels, 5 used, one spare** |
+| Supply | External sealed 24 V brick. **No mains anywhere inside this project.** |
+| Switching | Low-side N-MOSFET per channel, gate pull-downs to ground |
+| PWM | 2 kHz, 14-bit; practical duty floor ≈ 0.1% set by switching time, not resolution |
+
+## Working rules
+
+These apply to every session regardless of what is being worked on.
+
+1. **Never guess.** If behaviour, a part's specification, an external contract, or developer intent
+   is unclear, ask. A wrong guess here becomes an etched board or a lamp that fails at 3 a.m.
+2. **Version control is read-only for the agent.** Read status, log and diffs freely. Never commit,
+   push, stash, reset, or rewrite history — Robert does all of that.
+3. **The agent never touches hardware.** No flashing, wiring, powering, or measuring. The agent
+   writes code and designs; Robert builds and observes. **Nothing is verified until Robert reports
+   what the hardware actually did** — a clean build is not evidence that the lamp works.
+4. **Mains is out of scope.** If a design would introduce anything above 24 V DC into the build,
+   stop and say so rather than designing around it. See [docs/power-stage.md](docs/power-stage.md).
+5. **Outputs must be off by default.** Never write firmware that leaves an LED channel driven
+   during boot, reset, or a fault path. The hardware pull-downs make off the default; firmware must
+   not undo that. This lamp hangs over a bed.
+6. **Strapping pins stay free.** GPIO2, GPIO8 and GPIO9 carry no load. GPIO18/19 are USB,
+   GPIO20/21 are the debug UART. See the GPIO table in [docs/power-stage.md](docs/power-stage.md).
+7. **Agree before anything expensive or repeatable.** Full builds, long scans, bulk web research —
+   ask first, and don't re-run on your own initiative "just to check".
+8. **Documentation is updated at the end of a task, with explicit permission** — never as you go.
+9. **Smallest mechanism that solves the task.** No abstraction with one implementation, no layer
+   nothing uses yet, nothing built "for later". Delete dead code rather than commenting it out.
+10. **Comments earn their place** by saying what the code cannot — a datasheet constraint, a
+    non-obvious decision, a workaround. Anything derivable from the file itself should be deleted.
+
+## Question labelling
+
+So replies can be terse: **questions get letters**, **options within a question get roman
+numerals**, everything else gets numbers. Keep the big picture in the chat message; depth goes in a
+plan or a design doc. One topic per message.
+
+## Verification
+
+**Provisional — no build system exists yet.** This block must be replaced with real, run commands
+once the firmware project is scaffolded, and must never list a command that has not actually been
+run. See [agent/conventions.md](agent/conventions.md).
+
+## Module map
+
+No code yet. This section gets a real map when the first firmware module lands; a new file inside
+an existing module that follows the naming convention does not need an entry here.

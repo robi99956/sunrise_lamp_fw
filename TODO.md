@@ -1,0 +1,56 @@
+<!-- next id: 4 -->
+
+# Problems
+
+**Problems, not solutions.** What is wrong and what it costs. The fix is the planning stage's job
+later, in [agent/plans/](agent/plans/).
+
+Entries are written via [agent/skills/todo-entry.md](agent/skills/todo-entry.md), confirmed by
+Robert before they are written. Ids are **never reused**, even after an entry is removed — the
+counter at the top of this file only ever goes up.
+
+Anything fixable at one line with no decision needed is an inline `// TODO`, not an entry here.
+
+---
+
+## TODO-RK-001 — Which Arduino-ESP32 toolchain to build against is undecided
+
+**Status:** open
+
+Arduino-ESP32 was chosen as the platform, but PlatformIO's support for it has forked: the official
+`platform-espressif32` and the community `pioarduino` fork track different Arduino core and ESP-IDF
+versions. Which one to use has not been established, and neither has whether the chosen one
+supports the ESP32-C3 cleanly at a current core version.
+
+Nothing can be scaffolded until this is settled, so it blocks every firmware task. Choosing wrongly
+is worse than choosing late — the C++ standard available, the `ledc` API shape, and whether IDF
+5.x calls can be made directly all follow from it, and those assumptions are already written into
+[agent/conventions.md](agent/conventions.md) as provisional.
+
+## TODO-RK-002 — The duty floor is calculated, never measured
+
+**Status:** open
+
+The sunrise ramp is designed around a minimum usable duty cycle of roughly 0.1% at 2 kHz, derived
+from an assumed MOSFET switching edge of 400–500 ns. No part of that has been measured — there is
+no hardware yet, and the figure comes from datasheet-class reasoning rather than a scope trace.
+
+If the real edge is closer to 2 µs, the floor is about five times higher and the sunrise begins at
+a brightness that defeats the purpose of the lamp. The mitigations are known (lower the PWM
+frequency, lower the gate resistor, start on the warm-white channel alone) but which is needed, and
+whether they are sufficient, cannot be decided from a calculation. Until this is measured, every
+statement about the bottom of the ramp is a prediction. Related: TODO-RK-003.
+
+## TODO-RK-003 — MOSFET datasheet parameters are unconfirmed, and this blocks ordering
+
+**Status:** open
+
+The AOD4184A was selected on recalled figures for total gate charge, gate threshold voltage and
+drain-source rating, not on a datasheet that was actually read. Gate charge is the parameter the
+whole part choice rests on, because it sets the switching edge and therefore the duty floor
+(TODO-RK-002) — conduction loss is irrelevant at 0.65 A.
+
+The risk is buying five of the wrong part: one that is not fully enhanced at 3.3 V, or whose gate
+charge is high enough to push the dimming floor somewhere unacceptable. Parts have not been
+ordered yet, so the cost of resolving this now is nil and the cost of resolving it later is a
+re-order and a second etch.
