@@ -1,6 +1,6 @@
 # Requirements
 
-**Sync marker:** 2026-12-23, commit 45aff1e plus uncommitted changes to this file.
+**Sync marker:** 2026-12-23, commit 9578368.
 
 What was agreed before any code existed, and why. This is the record of decisions — the reasoning
 matters as much as the choice, because it is what tells a later reader whether a decision still

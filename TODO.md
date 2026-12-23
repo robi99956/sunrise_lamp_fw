@@ -1,4 +1,4 @@
-<!-- next id: 4 -->
+<!-- next id: 5 -->
 
 # Problems
 
@@ -56,3 +56,19 @@ The risk is buying five of the wrong part: one that is not fully enhanced at 3.3
 charge is high enough to push the dimming floor somewhere unacceptable. Parts have not been
 ordered yet, so the cost of resolving this now is nil and the cost of resolving it later is a
 re-order and a second etch.
+
+## TODO-RK-004 — The project has no working static analysis
+
+**Status:** open
+
+`pio check` cannot be used. The cppcheck bundled with PlatformIO is 2.11, which cannot parse GCC
+14.2's `type_traits` header: checking the `c3` environment aborts with a syntax error inside the
+toolchain's own standard library. Checking the `native` environment appears to pass, but completes
+in 0.03 s having analysed essentially nothing — so it is a false green, which is worse than a
+failure.
+
+The cost is that the only automated checks on this codebase are the compiler's own warnings
+(`-Wall -Wextra`) and the host-side unit tests. Nothing catches the class of defect a linter is
+for — unused results, questionable casts, dead branches — and on a project where **no human writes
+or reviews the firmware** (see `CLAUDE.md`), that is a larger gap than it would be elsewhere.
+Recorded as a deviation in [agent/conventions.md](agent/conventions.md) as CD1.

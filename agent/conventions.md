@@ -1,17 +1,22 @@
 # Conventions
 
-**Sync marker:** 2026-12-23, commit 45aff1e plus uncommitted changes to this file.
+**Sync marker:** 2026-12-23, commit 9578368 plus uncommitted changes to this file.
 
-**Most of this file is provisional.** No firmware exists, so nothing below has been exercised by
-real code. Anything marked *(unverified)* must be confirmed before it is treated as settled.
+**Parts of this file are still provisional** — only the toolchain and testing sections have been
+exercised by real code. Anything marked *(provisional)* or *(unverified)* must be confirmed before
+it is treated as settled.
 
 ## Language and toolchain
 
-- **Arduino-ESP32** targeting ESP32-C3. C++17 *(unverified — depends on the Arduino core version
-  that ends up installed)*.
-- The IDF `ledc` driver is available directly underneath Arduino and **should be used for the PWM
-  layer** rather than the Arduino wrapper, because the duty floor depends on exact control of
-  frequency and resolution. See [../docs/power-stage.md](../docs/power-stage.md).
+- **Arduino-ESP32** targeting ESP32-C3. **C++20** — confirmed from the toolchain, not assumed:
+  Arduino core 3.3.12 on IDF 5.5.5 reports `__cplusplus=202002L`.
+  - The `native` test environment is pinned to `-std=c++20` **to match**. If these ever diverge, a
+    host test can pass on code the device rejects, which defeats the point of having host tests.
+- **PWM may use either the Arduino `ledc*` API or the IDF `ledc` driver directly.** The reason for
+  preferring IDF was exact control of frequency and resolution, and Arduino core 3.x's
+  `ledcAttach(pin, freq, bits)` already gives both — so it is used in `src/main.cpp`. Reach for the
+  IDF driver when something Arduino does not expose is actually needed (hardware fade, a specific
+  timer assignment), not by default. See [../docs/power-stage.md](../docs/power-stage.md).
 - **PlatformIO Core, pinned to `platform-espressif32 @ ^8.0.0`** (Arduino core 3.3.x). Settled
   2026-12-23; see TODO-RK-001 and the decision note in
   [../docs/requirements.md](../docs/requirements.md).
@@ -61,16 +66,34 @@ real code. Anything marked *(unverified)* must be confirmed before it is treated
 
 ## Verification command block
 
-**Not yet real.** No commands have been run in this repository. This block gets filled in — with
-commands that have actually been executed — when the firmware project is scaffolded.
+The commands live in [../CLAUDE.md](../CLAUDE.md). Never add one there that has not actually been
+run, and never report a verification result that was not actually produced.
 
-Never report a verification result that was not actually produced.
+## Getting PlatformIO in this container
+
+The container has no `pip`, no `ensurepip`, no `pipx` and no `sudo`, so the official
+`get-platformio.py` installer **fails** — it cannot create its virtualenv. A venv is not
+externally managed, so bootstrapping pip inside one works:
+
+```sh
+python3 -m venv --without-pip ~/.venvs/pio
+curl -fsSL -o /tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py
+~/.venvs/pio/bin/python /tmp/get-pip.py
+~/.venvs/pio/bin/pip install platformio
+ln -sf ~/.venvs/pio/bin/pio ~/.local/bin/pio
+```
+
+**`/tmp` is mounted `noexec`.** esptool is a PyInstaller bundle that unpacks and executes from the
+temp directory, so without `export TMPDIR="$HOME/.cache/tmp"` the build dies at `bootloader.bin`
+with `failed to map segment from shared object` — an error that points nowhere near its cause.
 
 ## Known deviations
 
 Things the codebase violates on purpose, so a reviewer does not re-report them as new findings.
 
-*(None yet — no code.)*
+| | Deviation | Why |
+|---|---|---|
+| CD1 | **No static analysis.** `pio check` is not part of verification. | Bundled cppcheck 2.11 cannot parse GCC 14.2's `type_traits`: the `c3` environment fails outright, and `native` reports success in 0.03 s having analysed nothing. A green `native` result here is meaningless — do not add it back on seeing it pass. Tracked as TODO-RK-004. |
 
 Hardware deviations are tracked separately, in the "Known deviations" section of
 [../docs/power-stage.md](../docs/power-stage.md).

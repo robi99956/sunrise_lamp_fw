@@ -1,6 +1,6 @@
 # Glossary
 
-**Sync marker:** 2026-12-22, commit 45aff1e.
+**Sync marker:** 2026-12-22, commit 9578368.
 
 This project mixes three vocabularies — photometry, LED hardware, and the ESP32 — and a term from
 one is easy to misread as a term from another. Only terms where guessing from context would cause

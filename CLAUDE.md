@@ -73,11 +73,42 @@ plan or a design doc. One topic per message.
 
 ## Verification
 
-**Provisional — no build system exists yet.** This block must be replaced with real, run commands
-once the firmware project is scaffolded, and must never list a command that has not actually been
-run. See [agent/conventions.md](agent/conventions.md).
+Run from the repository root. **Every command here has actually been run and passed** — last
+confirmed 2026-12-23. Never add one that has not.
+
+```sh
+export TMPDIR="$HOME/.cache/tmp"   # see below — required in this container
+pio test -e native                 # host-side unit tests (8 passing)
+pio run -e c3                      # compile firmware (22.4% flash, 4.5% RAM)
+```
+
+**`TMPDIR` is not optional here.** `/tmp` is mounted `noexec`, and esptool is a PyInstaller bundle
+that unpacks and executes from the temp directory — without this the build fails at
+`bootloader.bin` with a misleading `failed to map segment from shared object`.
+
+**Robert only.** No serial device exists inside the container, and the agent never flashes:
+
+```sh
+pio run -e c3 -t upload
+pio device monitor
+```
+
+**`pio check` does not work and is deliberately absent.** Bundled cppcheck 2.11 cannot parse GCC
+14.2's `type_traits`, so the `c3` environment fails outright; the `native` environment reports
+success in 0.03 s having analysed nothing. Neither result means anything — do not put either in
+this block.
 
 ## Module map
 
-No code yet. This section gets a real map when the first firmware module lands; a new file inside
-an existing module that follows the naming convention does not need an entry here.
+| Unit | Owns |
+|---|---|
+| `lib/light/` | Brightness-to-duty maths: gamma, the duty floor, LEDC resolution. **No Arduino headers.** |
+| `src/main.cpp` | Arduino glue: GPIO setup, LEDC attach. Currently initialises all five channels off and nothing else. |
+| `test/test_duty/` | Host-side tests for `lib/light`, run by the `native` environment. |
+
+**The rule that makes this worth having:** anything that is pure computation — ramp curves, colour
+temperature mixing, alarm matching, weekday gating — goes in `lib/`, never in `src/`. `src/` holds
+only what cannot exist without hardware, and should stay thin. The `native` environment is the
+agent's *only* real verification, and it can see nothing outside `lib/`.
+
+A new file inside an existing unit that follows the naming convention does not need an entry here.
