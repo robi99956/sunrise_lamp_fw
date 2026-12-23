@@ -1,7 +1,7 @@
 # Power stage design
 
-**Sync marker:** 2026-12-22, working tree (no commits yet). Not yet built or measured — every
-number here is calculated, none is from a bench.
+**Sync marker:** 2026-12-22, commit 45aff1e. Not yet built or measured — every number here is
+calculated, none is from a bench.
 
 ## Topology
 

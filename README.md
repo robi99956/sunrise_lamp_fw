@@ -8,6 +8,31 @@ The point is not "a light on a timer". It is a light that starts from a glow fai
 wake anyone, and climbs over half an hour through amber and warm white to daylight — which turns
 out to be a problem about the *bottom* of the dimming curve, not the top.
 
+## The other half of the experiment
+
+**All firmware here is written by the machine spirit — 100% machine-made, no human-written code.**
+
+That is the second point of this project. The lamp is a real thing that has to work over a real
+bed, but it is also a test of whether an agent can carry a piece of embedded work from "I own a LED
+strip" to a thing that wakes someone up, with the human acting as hands, senses and judgement
+rather than as a programmer.
+
+So the division of labour is strict, and it runs in one direction only:
+
+| The machine spirit | Robert |
+|---|---|
+| Writes every line of firmware | Writes none |
+| Designs the circuit and chooses parts | Buys, etches, wires, mounts |
+| Reasons about what the hardware should do | Flashes, powers, measures, and says what it **actually** did |
+| Can verify a build or a host-side test | Verifies everything physical |
+
+The consequence worth stating plainly: **nothing in this repository is verified until Robert
+reports what the hardware did.** A clean compile is not evidence that a lamp works. Where a
+document states a number that was calculated rather than measured, it says so.
+
+The [agent/](agent/) directory exists because of this arrangement — it is the operating manual the
+machine spirit works from, and the record of what it has been told.
+
 ## Status
 
 | Part | State |

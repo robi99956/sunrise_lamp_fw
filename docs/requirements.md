@@ -1,6 +1,6 @@
 # Requirements
 
-**Sync marker:** 2026-12-22, working tree (no commits yet).
+**Sync marker:** 2026-12-23, commit 45aff1e plus uncommitted changes to this file.
 
 What was agreed before any code existed, and why. This is the record of decisions — the reasoning
 matters as much as the choice, because it is what tells a later reader whether a decision still
@@ -37,7 +37,41 @@ personal project for a single developer. Not a product, no production scale, no 
 - **Mains.** Nothing above 24 V DC inside the build, by deliberate choice.
 - **Any second installation.** No multi-device support, no provisioning flow for someone else.
 
-## Decisions and their reasons
+## Development constraints
+
+Constraints on how the project is built, as opposed to what the lamp does.
+
+### C1 — Everything builds from the console
+
+All software in this project — firmware now, the phone app later — must **build, flash, test and
+be monitored from documented shell commands**. No step in any of those may require an IDE, a GUI,
+or an editor plugin.
+
+**Why, in order of weight:**
+
+1. **The agent can only verify what it can run.** A build step that exists only as a button is a
+   step the agent cannot reproduce, cannot check, and must take on trust. This project already has
+   a large category of things the agent must take on trust — everything about the physical lamp —
+   and there is no reason to add the build to it.
+2. **The verification block in [../CLAUDE.md](../CLAUDE.md) is only meaningful if every command in
+   it can actually be executed.** That block is forbidden from listing commands that have not been
+   run; a GUI step makes the rule unenforceable.
+3. **The command is the record.** A documented command line is reproducible a year later; a
+   remembered sequence of clicks is not.
+
+**What this does not mean:** Robert edits in whatever he likes. The constraint is on the build, not
+on the editor.
+
+**What it rules in and out:**
+
+| | |
+|---|---|
+| Allowed | PlatformIO Core (`pio`) — the CLI installs standalone, with no VS Code involvement |
+| Allowed | `arduino-cli` |
+| Allowed | ESP-IDF `idf.py` |
+| Excluded | Arduino IDE, and any workflow whose build or flash step is a GUI action |
+
+
 
 ### Build from parts, not adapt a product
 A commercial smart bulb would have been far less work but caps what is achievable on spectrum and,
@@ -78,6 +112,24 @@ became the interface. That is the condition to re-examine if the app stalls.
 
 ### MicroPython
 Ruled out by the developer. Not revisited.
+
+### Official PlatformIO platform, pinned to 8.x
+*Settled 2026-12-23, closing TODO-RK-001.*
+
+From late 2023 a commercial dispute between PlatformIO and Espressif froze the official
+`platform-espressif32` on Arduino core 2.0.17, which is why the community `pioarduino` fork existed
+and why most advice found online still recommends it. **That ended in October 2026** with official
+8.0.0 (Arduino core 3.3.12). The fork is no longer needed, and anything recommending it should be
+read as predating that date.
+
+**8.x rather than 9.x** (Arduino core 4.0.0, released about a month ago): 4.0 is a major core bump
+whose library ecosystem — NimBLE-Arduino in particular, which this project depends on for M6 — has
+not settled, and nothing this project needs was added in it. Core 3.3.x has the stable `ledc` API
+and broad library coverage. Pinned explicitly rather than floating, so a platform release cannot
+silently change the toolchain under a lamp that is working.
+
+Revisit when NimBLE-Arduino and the rest of the dependency set have known-good 4.x support, or if
+something specific is needed from core 4.
 
 ## Open questions
 

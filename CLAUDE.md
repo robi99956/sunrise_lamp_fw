@@ -8,6 +8,16 @@ One-off personal project, single developer, no production deployment. Engineerin
 acceptable and expected — **except** where they touch the physical build or the lamp's behaviour
 while someone is asleep. Those two exceptions are the whole reason the safety rules below exist.
 
+**All firmware here is written by the agent — 100% machine-made, no human-written code.** That is
+a deliberate condition of the project, not an accident of who had time. Robert is hands, senses and
+judgement: he buys, etches, wires, mounts, flashes, powers and measures, and he reports what the
+hardware actually did. He does not write firmware, and you should not ask him to.
+
+Two things follow, and they are why rules 1 and 3 below are worded as strictly as they are. There
+is no second pair of eyes on the code before it reaches a board — so a guess is not caught, it is
+built. And the agent cannot observe the thing it is building — so **a clean compile is never
+evidence that the lamp works.**
+
 **Status:** hardware design settled, no firmware yet.
 
 ## Where to find things

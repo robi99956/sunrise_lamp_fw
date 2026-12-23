@@ -1,6 +1,6 @@
 # Conventions
 
-**Sync marker:** 2026-12-22, working tree (no commits yet).
+**Sync marker:** 2026-12-23, commit 45aff1e plus uncommitted changes to this file.
 
 **Most of this file is provisional.** No firmware exists, so nothing below has been exercised by
 real code. Anything marked *(unverified)* must be confirmed before it is treated as settled.
@@ -12,9 +12,18 @@ real code. Anything marked *(unverified)* must be confirmed before it is treated
 - The IDF `ledc` driver is available directly underneath Arduino and **should be used for the PWM
   layer** rather than the Arduino wrapper, because the duty floor depends on exact control of
   frequency and resolution. See [../docs/power-stage.md](../docs/power-stage.md).
-- **Build system undecided.** PlatformIO is the default assumption, but its ESP32 Arduino support
-  has forked — the `pioarduino` fork tracks newer Arduino 3.x / IDF 5.x cores. **Verify the current
-  state before scaffolding**; this is known friction for C3 boards, not a blocker.
+- **PlatformIO Core, pinned to `platform-espressif32 @ ^8.0.0`** (Arduino core 3.3.x). Settled
+  2026-12-23; see TODO-RK-001 and the decision note in
+  [../docs/requirements.md](../docs/requirements.md).
+  - Do **not** use the `pioarduino` fork. It existed because the official platform was frozen on
+    Arduino core 2.0.17 during a PlatformIO/Espressif dispute; that ended with official 8.0.0 in
+    October 2026. Advice recommending pioarduino is now out of date.
+  - Do **not** float to 9.x (Arduino core 4.0.0) without a reason. It is weeks old, it is a major
+    core bump, and library compatibility — NimBLE-Arduino above all — is not yet settled. Nothing
+    this project needs arrived in 4.0.
+- **Every build step is a shell command.** Requirement C1: no IDE, no GUI, no editor plugin
+  anywhere in build, flash, test or monitor. PlatformIO Core is a standalone CLI and satisfies
+  this; the VS Code extension is not used.
 
 ## Naming *(provisional)*
 

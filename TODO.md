@@ -15,7 +15,9 @@ Anything fixable at one line with no decision needed is an inline `// TODO`, not
 
 ## TODO-RK-001 — Which Arduino-ESP32 toolchain to build against is undecided
 
-**Status:** open
+**Status:** done — 2026-12-23. The fork ended: official `platform-espressif32` 8.0.0 shipped
+Arduino core 3.x in October 2026, so the project pins `platform-espressif32 @ ^8.0.0` (core 3.3.x)
+and pioarduino is not used.
 
 Arduino-ESP32 was chosen as the platform, but PlatformIO's support for it has forked: the official
 `platform-espressif32` and the community `pioarduino` fork track different Arduino core and ESP-IDF
