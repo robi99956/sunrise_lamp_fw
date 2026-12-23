@@ -91,12 +91,56 @@ over a bed, and must not fail at 3 a.m.**
 | Rule | Enforced by |
 |---|---|
 | B3, B4 | The compiler — `-fno-exceptions`, `-fno-rtti` |
-| Unused results, shadowing, sign mistakes | The compiler — `-Wall -Wextra` |
+| **B8 (no C-style casts)** | The compiler — `-Wold-style-cast` with `-Werror` |
+| L4 (float cost, no FPU) | Partly — `-Wdouble-promotion` catches accidental promotion to `double` |
+| Narrowing, shadowing, sign mistakes, fallthrough, dead branches | The compiler — see the warning set below |
 | **Everything else** | **Reading the code. Nothing else.** |
 
-That last row is the important one. This project has no static analysis (CD1, TODO-RK-004) and no
-human writes or reviews the firmware, so for most of these rules the only check that exists is an
-agent choosing to follow them.
+That last row is still the important one. This project has no static analysis (CD1,
+TODO-RK-004) and no human writes or reviews the firmware, so for most of these rules the only
+check that exists is an agent choosing to follow them.
+
+## Warnings and `-Werror`
+
+Our code compiles with **30 warning flags and `-Werror`**. Nothing in the candidate set had to be
+dropped as unworkable — the full list lives in the `[strict]` section of
+[../platformio.ini](../platformio.ini) and is mirrored in
+[../lib/light/library.json](../lib/light/library.json).
+
+This is not decoration. On the commit that introduced it, `-Wconversion` immediately found four
+silent narrowing conversions in twelve lines of existing scaffold — code that had already built
+successfully twice.
+
+### The scoping rule
+
+**`-Werror` must never reach third-party code.** The Arduino core is compiled from source by
+PlatformIO (62 files) and warns freely; Unity fails `-Wsign-conversion` and `-Wfloat-equal`
+immediately. PlatformIO has no single setting meaning "my code", so the strict set is applied in
+two places:
+
+| Our code | Applied via |
+|---|---|
+| `src/` | `build_src_flags` in `platformio.ini` |
+| `lib/light/` | `build.flags` in `lib/light/library.json` |
+
+The two lists are duplicated. **Keep them in step** — there is no mechanism that checks.
+
+`build_flags` carries only `-fno-exceptions`, which is safe for the core (verified by a clean
+rebuild of all 62 files). Test sources build at `-Wall -Wextra` only, because Unity is compiled
+alongside them.
+
+### Never include `<Arduino.h>` directly
+
+Include [../src/arduino_quiet.h](../src/arduino_quiet.h) instead.
+
+PlatformIO puts framework headers on the include path with `-I` rather than `-isystem`, so the
+compiler does not treat them as third-party and they emit ~318 diagnostics under this warning set.
+That header applies `#pragma GCC system_header`, which makes the compiler treat it and everything
+it includes as a system header — their warnings suppressed, ours fully armed.
+
+An earlier attempt listed individual warnings to ignore around the include. It needed extending
+every time a flag was added, and could not suppress untagged preprocessor diagnostics such as
+`#include_next is a GCC extension` at all. Do not go back to that.
 
 ## Error handling
 

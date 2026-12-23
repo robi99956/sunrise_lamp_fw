@@ -9,7 +9,9 @@ namespace light {
 
 // LEDC resolution. 14 bits is the ESP32-C3 maximum; at 2 kHz it costs 32.7 MHz
 // of the peripheral's 80 MHz budget. See docs/power-stage.md.
-inline constexpr int kDutyBits = 14;
+// uint8_t, not int: this is passed straight to ledcAttach's resolution
+// parameter, and -Wconversion rejects the narrowing otherwise.
+inline constexpr uint8_t kDutyBits = 14;
 inline constexpr uint32_t kDutyMax = (1u << kDutyBits) - 1u;
 
 // The lowest duty the power stage reproduces faithfully, as a fraction of full

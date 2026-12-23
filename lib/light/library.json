@@ -1,0 +1,39 @@
+{
+  "name": "light",
+  "version": "0.1.0",
+  "description": "Brightness-to-PWM maths. Pure C++, no Arduino, host-testable.",
+  "build": {
+    "flags": [
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-Werror",
+      "-Wshadow",
+      "-Wold-style-cast",
+      "-Wcast-qual",
+      "-Wcast-align",
+      "-Wuseless-cast",
+      "-Wdouble-promotion",
+      "-Wfloat-equal",
+      "-Wconversion",
+      "-Wsign-conversion",
+      "-Wnon-virtual-dtor",
+      "-Woverloaded-virtual",
+      "-Wsuggest-override",
+      "-Wzero-as-null-pointer-constant",
+      "-Wnull-dereference",
+      "-Wimplicit-fallthrough",
+      "-Wmisleading-indentation",
+      "-Wduplicated-cond",
+      "-Wduplicated-branches",
+      "-Wlogical-op",
+      "-Wredundant-decls",
+      "-Wundef",
+      "-Wextra-semi",
+      "-Wformat=2",
+      "-Wvla",
+      "-Walloca",
+      "-Wswitch-enum"
+    ]
+  }
+}

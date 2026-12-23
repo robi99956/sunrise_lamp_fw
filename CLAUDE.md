@@ -83,7 +83,7 @@ confirmed 2026-12-23. Never add one that has not.
 ```sh
 export TMPDIR="$HOME/.cache/tmp"   # see below — required in this container
 pio test -e native                 # host-side unit tests (8 passing)
-pio run -e c3                      # compile firmware (22.4% flash, 4.5% RAM)
+pio run -e c3                      # compile firmware (292844 B flash, 22.3%; 4.5% RAM)
 ```
 
 **`TMPDIR` is not optional here.** `/tmp` is mounted `noexec`, and esptool is a PyInstaller bundle
@@ -107,7 +107,9 @@ this block.
 | Unit | Owns |
 |---|---|
 | `lib/light/` | Brightness-to-duty maths: gamma, the duty floor, LEDC resolution. **No Arduino headers.** |
+| `lib/light/library.json` | The strict warning set for the library — duplicated from `platformio.ini`'s `[strict]`. Keep the two in step. |
 | `src/main.cpp` | Arduino glue: GPIO setup, LEDC attach. Currently initialises all five channels off and nothing else. |
+| `src/arduino_quiet.h` | The only place `<Arduino.h>` is included. **Never include it directly** — see `agent/conventions.md`. |
 | `test/test_duty/` | Host-side tests for `lib/light`, run by the `native` environment. |
 
 **The rule that makes this worth having:** anything that is pure computation — ramp curves, colour
