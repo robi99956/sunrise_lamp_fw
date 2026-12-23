@@ -64,6 +64,10 @@ These apply to every session regardless of what is being worked on.
    nothing uses yet, nothing built "for later". Delete dead code rather than commenting it out.
 10. **Comments earn their place** by saying what the code cannot — a datasheet constraint, a
     non-obvious decision, a workaround. Anything derivable from the file itself should be deleted.
+11. **C++ here is a subset, not the whole language.** Read "The C++ subset" in
+    [agent/conventions.md](agent/conventions.md) before writing any code. Two of its rules are
+    compiler-enforced (no exceptions, no RTTI); the rest hold only because you follow them — there
+    is no static analysis and no human reviews this firmware.
 
 ## Question labelling
 

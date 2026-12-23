@@ -42,9 +42,66 @@ it is treated as settled.
 | Private members | trailing underscore — `brightness_` |
 | Macros | `UPPER_SNAKE` — avoid; prefer `constexpr` |
 
+## The C++ subset
+
+C++ offers several incompatible ways to write the same program. This project picks one and sticks
+to it, so that code written months apart still reads as one thing.
+
+The rules are not borrowed wholesale from MISRA C++:2023 or AUTOSAR C++14 — those exist to satisfy
+a certification auditor who does not exist here. What *is* borrowed is their reasoning, wherever it
+survives translation to this project's actual failure mode: **the lamp runs unattended for months,
+over a bed, and must not fail at 3 a.m.**
+
+### Banned
+
+| | Rule | Why |
+|---|---|---|
+| B1 | **No heap allocation after `setup()` returns.** No `new`/`delete`, no container that grows at runtime. | Fragmentation over months of uptime. An allocation that fails at 3 a.m. is a lamp that does not wake you, and it will fail on the night it has been up longest. |
+| B2 | **No Arduino `String`.** Fixed `char` buffers or `std::string_view`. | Concatenation allocates and reallocates. It is the single most common cause of ESP32 heap fragmentation. |
+| B3 | **No `throw`, no `catch`.** Compiler-enforced by `-fno-exceptions`. | An exception path is an untested path, and nothing here can meaningfully recover by unwinding. |
+| B4 | **No RTTI** — `dynamic_cast`, `typeid`. Compiler-enforced by `-fno-rtti`. | Already off in the core build; relying on it would not link. |
+| B5 | **No `<iostream>`, `<regex>`, `<thread>`, `std::function`.** | Code size, heap, or both. `std::function` allocates for any non-trivial capture. |
+| B6 | **No non-trivial objects at namespace scope.** Use `constexpr`/POD globals, or function-local statics. | Static initialisation order across translation units is unspecified. That bug is found exactly once, in the dark. |
+| B7 | **No macros where `constexpr`, `inline` or `enum class` works.** | Macros ignore scope and type. |
+| B8 | **No C-style casts, no `using namespace` at file scope in a header.** | |
+
+### Constrained
+
+*Lettered `L` for "limited" — `C` is taken by the requirement ids in
+[../docs/requirements.md](../docs/requirements.md).*
+
+| | Rule |
+|---|---|
+| L1 | **Virtual functions and inheritance only once there are two real implementations.** Default to free functions and plain structs. This is working rule 9 applied to types. |
+| L2 | **Templates for simple generics only.** No SFINAE, no recursive metaprogramming, no expression templates. If a template needs a comment explaining how it instantiates, it is too clever for this project. |
+| L3 | **`auto` where the type is obvious from the right-hand side or unutterable** (lambdas, iterators). Not where it hides something the reader needs to see. |
+| L4 | **Floating point is allowed, but the ESP32-C3 has no FPU** — every operation is a software library call. Fine at ramp rates (tens of hertz). **Never in an interrupt handler.** If a hot path appears, measure before converting anything to fixed point. |
+| L5 | **Heap allocation during `setup()` is permitted.** The Wi-Fi and BLE stacks allocate internally no matter what we do, so a total ban would be a fiction rather than a rule. |
+
+### Encouraged
+
+- `constexpr` for anything computable at compile time; `constexpr` tables over runtime computation
+- `enum class` over plain `enum`
+- `[[nodiscard]]` on anything returning a status
+- `std::array`, `std::span`, `std::optional`, `std::string_view` — all heap-free
+- Designated initialisers, structured bindings, range-`for`
+
+### What actually enforces this
+
+| Rule | Enforced by |
+|---|---|
+| B3, B4 | The compiler — `-fno-exceptions`, `-fno-rtti` |
+| Unused results, shadowing, sign mistakes | The compiler — `-Wall -Wextra` |
+| **Everything else** | **Reading the code. Nothing else.** |
+
+That last row is the important one. This project has no static analysis (CD1, TODO-RK-004) and no
+human writes or reviews the firmware, so for most of these rules the only check that exists is an
+agent choosing to follow them.
+
 ## Error handling
 
-- **No exceptions, no RTTI.** Standard for embedded Arduino-ESP32 builds.
+- **Exceptions are not used** — see B3. Note that the Arduino core itself *is* built with
+  `-fexceptions`; the ban applies to our code and is enforced on our translation units only.
 - Functions that can fail return a status — `bool` where the only question is success, an enum
   where the caller must distinguish causes. Never signal failure through a sentinel value.
 - IDF calls return `esp_err_t`. Check it. Do not discard it silently; if a failure is genuinely
