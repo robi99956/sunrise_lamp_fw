@@ -120,11 +120,12 @@ this block.
 |---|---|
 | `lib/core/duty.*` | Brightness-to-duty maths: gamma, the duty floor, LEDC resolution. |
 | `lib/core/ramp.*` | The sunrise colour path — keyframes and interpolation. Knows nothing about time. |
+| `lib/core/button.*` | Gesture recognition and the gesture→action table. Knows nothing about GPIO. |
 | `lib/core/` | **No Arduino headers anywhere in here.** This is what the host tests compile. |
 | `lib/core/library.json` | The strict warning set for the library — duplicated from `platformio.ini`'s `[strict]`. Keep the two in step. |
 | `src/main.cpp` | Arduino glue: GPIO setup, LEDC attach. Currently initialises all five channels off and nothing else. |
 | `src/arduino_quiet.h` | The only place `<Arduino.h>` is included. **Never include it directly** — see `agent/conventions.md`. |
-| `test/test_duty/`, `test/test_ramp/` | Host-side tests for `lib/core`, run by the `native` environment. |
+| `test/test_duty/`, `test/test_ramp/`, `test/test_button/` | Host-side tests for `lib/core`, run by the `native` environment. |
 
 **The rule that makes this worth having:** anything that is pure computation — ramp curves, colour
 temperature mixing, alarm matching, weekday gating — goes in `lib/`, never in `src/`. `src/` holds

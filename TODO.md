@@ -1,4 +1,4 @@
-<!-- next id: 5 -->
+<!-- next id: 6 -->
 
 # Problems
 
@@ -72,3 +72,28 @@ The cost is that the only automated checks on this codebase are the compiler's o
 for — unused results, questionable casts, dead branches — and on a project where **no human writes
 or reviews the firmware** (see `CLAUDE.md`), that is a larger gap than it would be elsewhere.
 Recorded as a deviation in [agent/conventions.md](agent/conventions.md) as CD1.
+
+## TODO-RK-005 — A power cut during a ramp cannot be recovered from
+
+**Status:** open
+
+The lamp has no way to know the time after losing power. The ESP32-C3 has no battery-backed RTC,
+so wall-clock time comes from NTP, which needs Wi-Fi, which needs a router that was on the same
+power cut. A cut at 06:15 with the alarm at 06:30 therefore produces a device that boots blind and
+stays dark.
+
+The agreed behaviour for now is to treat any reboot as a cancel (see the decision note in
+[docs/requirements.md](docs/requirements.md)). That is honest but it means a brief outage in the
+half hour before waking costs the alarm entirely, silently, with no indication until too late.
+Robert will see how often this actually happens before anything is built.
+
+Worth knowing before that decision is revisited: a DS3231 RTC module is roughly 10–15 PLN and
+would make time survive power loss outright, also removing the dependency on NTP for ordinary
+operation. It needs two GPIOs for I2C, and **GPIO6 and GPIO7 are the only pins left** — GPIO7
+currently being the intended status LED. So fixing this spends the last of the pin budget, and
+that trade is the real decision, not the price of the part. See the GPIO table in
+[docs/power-stage.md](docs/power-stage.md).
+
+A plain watchdog reset or brownout that does not take the router down is a different and much
+easier case: the C3 reboots in under a second with NTP still reachable. Only the whole-room outage
+is unrecoverable.

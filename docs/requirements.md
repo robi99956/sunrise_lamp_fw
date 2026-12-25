@@ -1,6 +1,6 @@
 # Requirements
 
-**Sync marker:** 2026-12-25, commit fdd65d4 plus uncommitted changes to this file.
+**Sync marker:** 2026-12-25, commit 0cb5862 plus uncommitted changes to this file.
 
 What was agreed before any code existed, and why. This is the record of decisions — the reasoning
 matters as much as the choice, because it is what tells a later reader whether a decision still
@@ -24,6 +24,7 @@ personal project for a single developer. Not a product, no production scale, no 
 | M7 | Two physical buttons, one each side of the bed, wire-OR'd onto a single input |
 | M8 | After reaching full brightness, hold for a **configurable** time, then turn off — abruptly, with no ramp down |
 | M9 | **Manual cancel** at any point during a ramp or hold, from a bedside button or over BLE |
+| M10 | Button gestures are **configurable, not hardcoded** — a table maps (click count, final-press length, lamp state) to an action |
 
 ## Nice to have
 
@@ -163,6 +164,44 @@ and blue is the most melatonin-suppressing part of the visible range, so it has 
 a wake-up sequence. A host-side test asserts this, so changing it has to be deliberate.
 
 The keyframe values are **intent, not measurement**, and are expected to move once the lamp exists.
+
+### Button gestures are a lookup table, not a handler
+*Settled 2026-12-25. Implemented in `lib/core/button.*`.*
+
+Three knobs describe the button, and they are **global** — one set for the whole lamp, not per
+binding: debounce, the threshold above which a press is "long", and the maximum release-to-press
+gap inside one gesture. A binding then varies only by click count, whether the **final** press was
+long, and which lamp state it applies in.
+
+Classifying only the final press is what makes "click, click, hold" expressible without per-press
+timing, and it keeps matching to three equality checks.
+
+**Actions fire on release, never part-way through a hold.** Firing at the long-press threshold
+would give better feedback in the dark, but there is no status LED yet to give that feedback with.
+Revisit if one appears.
+
+**`Active` means any moment part of the strip is lit** — the ramp and the hold that follows it,
+not just the ramp. `Idle` is everything else. A binding can target either or both.
+
+The action set is deliberately thin (`StartRamp`, `Cancel`, `None`): which functions should exist
+is not decided, and the engine does not care.
+
+### Cancel affects today only
+*Settled 2026-12-25.*
+
+Cancelling a ramp or hold stops the current occurrence and nothing else. Tomorrow's alarm is
+untouched; there is no "disable until re-enabled" state to get stuck in.
+
+### A reboot is treated as a cancel
+*Settled 2026-12-25. Provisional — see TODO-RK-005.*
+
+"Resume where it left off" was the original intent, but it cannot be done reliably: the ESP32-C3
+has no battery-backed RTC, so after a power cut the lamp does not know the time until NTP
+succeeds — which needs Wi-Fi, which needs a router that was on the same power cut.
+
+Rather than build a partial resume, a reboot during a ramp or hold simply ends it. Robert will
+see how often it actually happens before any effort goes into fixing it. TODO-RK-005 records what
+fixing it would cost.
 
 ## Open questions
 
