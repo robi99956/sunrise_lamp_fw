@@ -81,20 +81,32 @@ Run from the repository root. **Every command here has actually been run and pas
 confirmed 2026-12-23. Never add one that has not.
 
 ```sh
-export TMPDIR="$HOME/.cache/tmp"   # see below — required in this container
-pio test -e native                 # host-side unit tests (8 passing)
-pio run -e c3                      # compile firmware (292844 B flash, 22.3%; 4.5% RAM)
+export PLATFORMIO_CORE_DIR=/workspace/.toolchain/platformio
+export TMPDIR=/workspace/.toolchain/tmp
+PIO=/workspace/.toolchain/venv/bin/pio
+
+$PIO test -e native   # host-side unit tests (19 passing)
+$PIO run -e c3        # compile firmware (292836 B flash, 22.3%; 4.5% RAM)
 ```
 
-**`TMPDIR` is not optional here.** `/tmp` is mounted `noexec`, and esptool is a PyInstaller bundle
-that unpacks and executes from the temp directory — without this the build fails at
-`bootloader.bin` with a misleading `failed to map segment from shared object`.
+**Both environment variables are required, for different reasons.**
+
+`PLATFORMIO_CORE_DIR` keeps PlatformIO's packages inside the repo. `$HOME` does **not** survive a
+container rebuild and `/workspace` does — without this, the 5.3 GB toolchain is re-downloaded
+every session. `/workspace/.toolchain/` is gitignored.
+
+`TMPDIR` is needed because `/tmp` is mounted `noexec` and esptool is a PyInstaller bundle that
+unpacks and executes from the temp directory. Without it the build fails at `bootloader.bin` with
+a misleading `failed to map segment from shared object`.
+
+If `pio` is missing entirely, the container was rebuilt — see "Getting PlatformIO" in
+[agent/conventions.md](agent/conventions.md).
 
 **Robert only.** No serial device exists inside the container, and the agent never flashes:
 
 ```sh
-pio run -e c3 -t upload
-pio device monitor
+$PIO run -e c3 -t upload
+$PIO device monitor
 ```
 
 **`pio check` does not work and is deliberately absent.** Bundled cppcheck 2.11 cannot parse GCC
@@ -106,11 +118,13 @@ this block.
 
 | Unit | Owns |
 |---|---|
-| `lib/light/` | Brightness-to-duty maths: gamma, the duty floor, LEDC resolution. **No Arduino headers.** |
+| `lib/light/duty.*` | Brightness-to-duty maths: gamma, the duty floor, LEDC resolution. |
+| `lib/light/ramp.*` | The sunrise colour path — keyframes and interpolation. Knows nothing about time. |
+| `lib/light/` | **No Arduino headers anywhere in here.** This is what the host tests compile. |
 | `lib/light/library.json` | The strict warning set for the library — duplicated from `platformio.ini`'s `[strict]`. Keep the two in step. |
 | `src/main.cpp` | Arduino glue: GPIO setup, LEDC attach. Currently initialises all five channels off and nothing else. |
 | `src/arduino_quiet.h` | The only place `<Arduino.h>` is included. **Never include it directly** — see `agent/conventions.md`. |
-| `test/test_duty/` | Host-side tests for `lib/light`, run by the `native` environment. |
+| `test/test_duty/`, `test/test_ramp/` | Host-side tests for `lib/light`, run by the `native` environment. |
 
 **The rule that makes this worth having:** anything that is pure computation — ramp curves, colour
 temperature mixing, alarm matching, weekday gating — goes in `lib/`, never in `src/`. `src/` holds

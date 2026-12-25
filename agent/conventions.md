@@ -1,6 +1,6 @@
 # Conventions
 
-**Sync marker:** 2026-12-23, commit 9578368 plus uncommitted changes to this file.
+**Sync marker:** 2026-12-25, commit fdd65d4 plus uncommitted changes to this file.
 
 **Parts of this file are still provisional** — only the toolchain and testing sections have been
 exercised by real code. Anything marked *(provisional)* or *(unverified)* must be confirmed before
@@ -170,23 +170,38 @@ every time a flag was added, and could not suppress untagged preprocessor diagno
 The commands live in [../CLAUDE.md](../CLAUDE.md). Never add one there that has not actually been
 run, and never report a verification result that was not actually produced.
 
-## Getting PlatformIO in this container
+## Getting PlatformIO
+
+**`$HOME` does not survive a container rebuild. `/workspace` does.** Everything therefore installs
+inside the repo, under `/workspace/.toolchain/` (gitignored). An earlier install under `~/.venvs`
+and `~/.platformio` vanished between sessions, taking 5.3 GB of toolchain with it.
 
 The container has no `pip`, no `ensurepip`, no `pipx` and no `sudo`, so the official
 `get-platformio.py` installer **fails** — it cannot create its virtualenv. A venv is not
 externally managed, so bootstrapping pip inside one works:
 
 ```sh
-python3 -m venv --without-pip ~/.venvs/pio
-curl -fsSL -o /tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py
-~/.venvs/pio/bin/python /tmp/get-pip.py
-~/.venvs/pio/bin/pip install platformio
-ln -sf ~/.venvs/pio/bin/pio ~/.local/bin/pio
+mkdir -p /workspace/.toolchain/tmp
+python3 -m venv --without-pip /workspace/.toolchain/venv
+curl -fsSL -o /workspace/.toolchain/tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py
+/workspace/.toolchain/venv/bin/python /workspace/.toolchain/tmp/get-pip.py
+/workspace/.toolchain/venv/bin/pip install platformio
 ```
 
-**`/tmp` is mounted `noexec`.** esptool is a PyInstaller bundle that unpacks and executes from the
-temp directory, so without `export TMPDIR="$HOME/.cache/tmp"` the build dies at `bootloader.bin`
-with `failed to map segment from shared object` — an error that points nowhere near its cause.
+Then, for every session:
+
+```sh
+export PLATFORMIO_CORE_DIR=/workspace/.toolchain/platformio
+export TMPDIR=/workspace/.toolchain/tmp
+```
+
+`PLATFORMIO_CORE_DIR` is what keeps the downloaded toolchain persistent — without it PlatformIO
+defaults to `~/.platformio` and re-downloads everything after each rebuild.
+
+**`TMPDIR` matters for a different reason: `/tmp` is mounted `noexec`.** esptool is a PyInstaller
+bundle that unpacks and executes from the temp directory, so without it the build dies at
+`bootloader.bin` with `failed to map segment from shared object` — an error that points nowhere
+near its cause.
 
 ## Known deviations
 

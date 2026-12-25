@@ -1,6 +1,6 @@
 # Requirements
 
-**Sync marker:** 2026-12-23, commit 9578368.
+**Sync marker:** 2026-12-25, commit fdd65d4 plus uncommitted changes to this file.
 
 What was agreed before any code existed, and why. This is the record of decisions — the reasoning
 matters as much as the choice, because it is what tells a later reader whether a decision still
@@ -22,6 +22,8 @@ personal project for a single developer. Not a product, no production scale, no 
 | M5 | Tunable colour temperature through the ramp — not brightness alone |
 | M6 | Alarms configured from a phone over **Bluetooth LE**, with no cloud and no router dependency |
 | M7 | Two physical buttons, one each side of the bed, wire-OR'd onto a single input |
+| M8 | After reaching full brightness, hold for a **configurable** time, then turn off — abruptly, with no ramp down |
+| M9 | **Manual cancel** at any point during a ramp or hold, from a bedside button or over BLE |
 
 ## Nice to have
 
@@ -130,6 +132,37 @@ silently change the toolchain under a lamp that is working.
 
 Revisit when NimBLE-Arduino and the rest of the dependency set have known-good 4.x support, or if
 something specific is needed from core 4.
+
+### The alarm time is when the ramp *ends*
+*Settled 2026-12-25.*
+
+A configured alarm of 06:30 means **full brightness at 06:30**, so a 30-minute ramp begins in the
+dark at 06:00. This matches how commercial wake-up lights behave and how people actually think
+about an alarm.
+
+The consequence for the data model: the stored alarm time and the ramp start time are different
+numbers, and the scheduler must work backwards from the alarm by the ramp duration. A ramp whose
+duration is changed moves its own start time without the alarm time changing.
+
+### Ramp duration is per-alarm, not a constant
+*Settled 2026-12-25.*
+
+Costs a field in NVS and in the BLE protocol. Taken anyway because duration is precisely the
+parameter that needs tuning after the first few mornings, and a fixed value cannot be learned
+from.
+
+### The ramp starts in deep amber, below what white LEDs can reach
+*Settled 2026-12-25. Implemented in `lib/light/ramp.cpp`.*
+
+Red leads, green follows to widen red into amber, warm white takes over past 2700 K, and cool
+white joins only at the end. Below roughly 2700 K the white channels physically cannot go — this
+is the entire reason the build uses a 5-in-1 strip rather than tunable white.
+
+Blue is held at zero for the whole ramp: cool white already supplies the blue end of the spectrum,
+and blue is the most melatonin-suppressing part of the visible range, so it has no place early in
+a wake-up sequence. A host-side test asserts this, so changing it has to be deliberate.
+
+The keyframe values are **intent, not measurement**, and are expected to move once the lamp exists.
 
 ## Open questions
 

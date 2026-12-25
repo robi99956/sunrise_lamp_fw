@@ -1,6 +1,11 @@
 # Per-developer session continuity file. Never committed, never assumed to exist for anyone else.
 handoff.md
 
+# PlatformIO Core, its package cache and its temp dir. Lives inside the repo
+# because $HOME does not survive a container rebuild; /workspace does.
+# Hundreds of MB of toolchain — never committed.
+.toolchain/
+
 # PlatformIO
 .pio/
 .pioenvs/
