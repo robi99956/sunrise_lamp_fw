@@ -1,6 +1,6 @@
 # Power stage design
 
-**Sync marker:** 2026-12-22, commit 0cb5862. Not yet built or measured — every number here is
+**Sync marker:** 2026-12-22, commit d8fd308. Not yet built or measured — every number here is
 calculated, none is from a bench.
 
 ## Topology

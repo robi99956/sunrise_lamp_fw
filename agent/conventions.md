@@ -1,6 +1,6 @@
 # Conventions
 
-**Sync marker:** 2026-12-25, commit 0cb5862.
+**Sync marker:** 2026-12-25, commit d8fd308.
 
 **Parts of this file are still provisional** — only the toolchain and testing sections have been
 exercised by real code. Anything marked *(provisional)* or *(unverified)* must be confirmed before

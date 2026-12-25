@@ -1,6 +1,6 @@
 # Requirements
 
-**Sync marker:** 2026-12-25, commit 0cb5862 plus uncommitted changes to this file.
+**Sync marker:** 2026-12-25, commit d8fd308 plus uncommitted changes to this file.
 
 What was agreed before any code existed, and why. This is the record of decisions — the reasoning
 matters as much as the choice, because it is what tells a later reader whether a decision still
@@ -202,6 +202,41 @@ succeeds — which needs Wi-Fi, which needs a router that was on the same power 
 Rather than build a partial resume, a reboot during a ramp or hold simply ends it. Robert will
 see how often it actually happens before any effort goes into fixing it. TODO-RK-005 records what
 fixing it would cost.
+
+### Overlapping alarms: brightest wins
+*Settled 2026-12-25. Implemented in `lib/core/schedule.cpp`.*
+
+Alarms are allowed to overlap, and no validation prevents it. When two or more occurrences are
+live at once, the lamp follows **whichever is furthest along**. The guarantee is that output is
+never worse than any single active alarm would have given on its own.
+
+The rejected alternative was resolving by table order, which is what the first implementation did
+by accident. It was visibly wrong: a second window opening would seize the lamp at whatever
+progress it happened to be at, collapsing a third-finished sunrise to darkness and snapping back
+minutes later. Nothing in a phone UI makes "which alarm is first in the list" meaningful, so there
+was no defensible way to keep it.
+
+**Accepted consequence: output is not monotonic.** Brightest-wins picks the maximum at each
+instant, and a window can *end* as well as begin — so a short alarm nested inside a long one steps
+the lamp down when it finishes. Making output monotonic would need a latch, and a latch needs a
+rule for when to release it, at which point the lamp no longer follows its own schedule. The
+configuration required to see this is odd enough to live with. A test pins the behaviour so it is
+not mistaken for a regression later.
+
+### Cancel stops everything that is running
+*Settled 2026-12-25.*
+
+Cancel suppresses **every** live occurrence — all overlapping alarms and any manual run — until
+the latest of their end times.
+
+Stopping only the occurrence currently driving the lamp was the first implementation, and it
+failed in the worst possible way: the lamp went dark, then switched itself back on minutes later
+when a sibling alarm became the active one. A cancel that silently undoes itself at 6 a.m. is
+worse than no cancel.
+
+One edge follows from suppressing by time rather than by identity: a *different* alarm whose
+window opens while the suppression is still running is also suppressed, if it ends before the
+suppression point. That is deliberate — cancel means dark — but it is a choice, not a consequence.
 
 ## Open questions
 
