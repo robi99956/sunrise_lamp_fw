@@ -1,7 +1,7 @@
 {
-  "name": "light",
+  "name": "core",
   "version": "0.1.0",
-  "description": "Brightness-to-PWM maths. Pure C++, no Arduino, host-testable.",
+  "description": "All pure logic: brightness maths, the sunrise colour path, scheduling. No Arduino, host-testable. One library so the strict warning list is duplicated once, not once per domain.",
   "build": {
     "flags": [
       "-Wall",

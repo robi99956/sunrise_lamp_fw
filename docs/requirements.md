@@ -152,7 +152,7 @@ parameter that needs tuning after the first few mornings, and a fixed value cann
 from.
 
 ### The ramp starts in deep amber, below what white LEDs can reach
-*Settled 2026-12-25. Implemented in `lib/light/ramp.cpp`.*
+*Settled 2026-12-25. Implemented in `lib/core/ramp.cpp`.*
 
 Red leads, green follows to widen red into amber, warm white takes over past 2700 K, and cool
 white joins only at the end. Below roughly 2700 K the white channels physically cannot go — this

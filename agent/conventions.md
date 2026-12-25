@@ -105,7 +105,7 @@ check that exists is an agent choosing to follow them.
 Our code compiles with **30 warning flags and `-Werror`**. Nothing in the candidate set had to be
 dropped as unworkable — the full list lives in the `[strict]` section of
 [../platformio.ini](../platformio.ini) and is mirrored in
-[../lib/light/library.json](../lib/light/library.json).
+[../lib/core/library.json](../lib/core/library.json).
 
 This is not decoration. On the commit that introduced it, `-Wconversion` immediately found four
 silent narrowing conversions in twelve lines of existing scaffold — code that had already built
@@ -121,7 +121,7 @@ two places:
 | Our code | Applied via |
 |---|---|
 | `src/` | `build_src_flags` in `platformio.ini` |
-| `lib/light/` | `build.flags` in `lib/light/library.json` |
+| `lib/core/` | `build.flags` in `lib/core/library.json` |
 
 The two lists are duplicated. **Keep them in step** — there is no mechanism that checks.
 
@@ -154,12 +154,37 @@ every time a flag was added, and could not suppress untagged preprocessor diagno
   5 a.m. is worse than a lamp that logs and continues. Failure during hardware init at boot is the
   one place where refusing to continue may be correct — and the outputs must be off if it does.
 
+## Why `lib/` and `src/` are separate
+
+**This is a PlatformIO testing requirement, not an architectural preference.**
+
+The `native` environment compiles for the host, so nothing including `<Arduino.h>` can build
+there. `platformio.ini` sets `build_src_filter = -<*>` for `native`, which excludes `src/` from
+the host build completely — so **anything in `src/` can never be unit-tested.** PlatformIO's
+library finder compiles `lib/` for *both* environments, which makes it the only place testable
+code can live.
+
+So the split is "testable" versus "untestable", and the directory name is only where PlatformIO
+happens to draw that line.
+
+The alternative — `test_build_src = yes` with a per-file `build_src_filter` listing each pure
+file — was considered and rejected: a new pure file would have to be added to that list by hand,
+and forgetting would leave it silently untested. A directory rule needs no upkeep.
+
+**There is exactly one library, `lib/core/`, and it should stay that way.** Each library needs its
+own `library.json` carrying a copy of the 30-flag warning list (see below), so a second library
+would mean a third copy of that list to keep in step. Domain boundaries live in **namespaces**,
+not directories: the directory is a build artefact, the namespace is the meaning. `lib/core/` can
+hold `namespace light` and a scheduling namespace side by side without confusion.
+
 ## Testing
 
 - **Ramp maths, gamma mapping, colour-temperature interpolation, alarm matching and weekday gating
   are all pure functions and belong in host-side unit tests** that run without hardware. This is
   the single highest-value testing decision available in this project — it is where the bugs will
   be, and it is testable on a laptop.
+- **Pure logic goes in `lib/core/`**, for the reason above. `src/` holds only what cannot exist
+  without hardware, and should stay thin.
 - Hardware behaviour is verified by Robert on the bench, never by the agent, and never inferred
   from a passing build.
 - Golden values for the ramp curve are pinned against the intended perceptual curve, not against
