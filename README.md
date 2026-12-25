@@ -68,3 +68,7 @@ was built from, kept for provenance. It is not instructions and does not describ
 This is a low-voltage project by deliberate choice. Mains stays inside a moulded, externally
 certified power brick and never enters anything built here. If a change would alter that, it is a
 decision to be made explicitly, not a detail.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
