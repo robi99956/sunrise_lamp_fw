@@ -1,0 +1,92 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <span>
+
+// Turns the clock into a position along the ramp. Pure logic: no RTC, no NTP,
+// no NVS, no LEDs. The caller supplies the current local time and the alarm
+// table; this decides what the lamp should be doing and how far through.
+//
+// The colour path itself is light::rampAt — this unit never touches channels.
+
+namespace schedule {
+
+inline constexpr uint32_t kSecondsPerDay = 86400u;
+
+// Bit 0 is Monday. 1970-01-01 was a Thursday, which is where the +3 in
+// weekdayOf comes from.
+inline constexpr uint8_t kMonday = 0u;
+
+struct Alarm {
+  uint8_t hour;          // 0-23 — the moment FULL BRIGHTNESS is reached,
+  uint8_t minute;        //        not the moment the ramp starts
+  uint8_t weekdayMask;   // which days this alarm fires on; bit 0 = Monday
+  uint16_t rampMinutes;  // how long before `hour:minute` the ramp begins
+  uint16_t holdMinutes;  // how long full brightness is held afterwards
+  bool enabled;
+};
+
+enum class Phase : uint8_t {
+  Idle,
+  Ramping,
+  Holding,
+};
+
+struct State {
+  Phase phase;
+  float progress;  // 0..1 while Ramping; 1 while Holding; 0 when Idle
+};
+
+// The span of time one alarm occurrence occupies, in absolute local seconds.
+struct Window {
+  uint32_t rampStart;
+  uint32_t full;  // the configured alarm time
+  uint32_t end;   // full + hold
+};
+
+// Monday = 0. `day` is days since the Unix epoch in local time.
+[[nodiscard]] constexpr uint8_t weekdayOf(uint32_t day) {
+  return static_cast<uint8_t>((day + 3u) % 7u);
+}
+
+// The alarm occurrence covering `nowLocal`, if any. Occurrences starting
+// yesterday are considered too, so an alarm shortly after midnight can have a
+// ramp that begins the previous evening.
+[[nodiscard]] std::optional<Window> activeWindow(uint32_t nowLocal,
+                                                 std::span<const Alarm> alarms);
+
+class Session {
+ public:
+  // `nowLocal` is seconds since the Unix epoch, already shifted to local time.
+  // Call this often; it is a pure function of the clock plus the cancellation
+  // and manual-run state held here.
+  [[nodiscard]] State update(uint32_t nowLocal, std::span<const Alarm> alarms);
+
+  // Stop whatever is running now. Affects only the occurrence in progress —
+  // tomorrow's alarm is untouched, and there is no disabled state to get
+  // stuck in. Does nothing when the lamp is already idle.
+  void cancel(uint32_t nowLocal, std::span<const Alarm> alarms);
+
+  // Begin a ramp immediately, independent of any alarm. Takes precedence over
+  // an alarm occurrence while it runs.
+  void startManual(uint32_t nowLocal, uint16_t rampMinutes,
+                   uint16_t holdMinutes);
+
+  [[nodiscard]] bool manualRunning() const { return manual_.has_value(); }
+
+ private:
+  // A reboot cancels whatever was running. The lamp cannot be trusted to know
+  // the time immediately after a power cut — no battery-backed RTC, and NTP
+  // needs a router that shared the outage — so rather than resume into a
+  // half-finished ramp on a possibly wrong clock, the first update suppresses
+  // any occurrence already under way. See TODO-RK-005.
+  bool firstUpdateDone_ = false;
+
+  // Identifies a suppressed occurrence by its end time, which is unique per
+  // occurrence and expires on its own once that moment passes.
+  std::optional<uint32_t> cancelledEnd_;
+  std::optional<Window> manual_;
+};
+
+}  // namespace schedule
