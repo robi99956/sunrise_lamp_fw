@@ -237,6 +237,97 @@ void test_zero_length_ramp_goes_straight_to_hold(void) {
   TEST_ASSERT_EQUAL_FLOAT(1.0f, st.progress);
 }
 
+// Two alarms whose windows overlap, with the shorter one listed FIRST so that
+// table order and chronology disagree:
+//   A  06:30, 5 min ramp   -> 06:25..06:30
+//   B  07:00, 60 min ramp  -> 06:00..07:00
+constexpr std::array<Alarm, 2> kOverlapping{{
+    {6u, 30u, kMon, 5u, 0u, true},
+    {7u, 0u, kMon, 60u, 0u, true},
+}};
+
+// Brightest wins: the output is never worse than any single active alarm
+// would have given on its own. Before this rule, a second window hijacked the
+// lamp the moment it opened and dropped a third-finished sunrise to pitch
+// dark at 06:25.
+void test_overlap_is_never_worse_than_either_alarm_alone(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kOverlapping);
+  for (uint32_t minute = 0u; minute <= 59u; ++minute) {
+    const State st = s.update(at(kMonday2026, 6u, minute), kOverlapping);
+    TEST_ASSERT_TRUE(Phase::Ramping == st.phase);
+    // B alone, ramping 06:00 -> 07:00.
+    const float bAlone = static_cast<float>(minute) / 60.0f;
+    TEST_ASSERT_GREATER_OR_EQUAL_FLOAT(bAlone, st.progress);
+  }
+}
+
+// Known, accepted consequence of brightest-wins: output is the maximum at
+// each instant, which can step DOWN when the brighter window ends. Here the
+// short 06:30 alarm has no hold, so at 06:30 it vanishes and the long ramp
+// takes over lower than where the short one finished.
+//
+// This is not monotonic and is not meant to be. Making it so would need a
+// latch, and a latch then needs a rule for when to release — at which point
+// the lamp stops following its own schedule. The configuration that triggers
+// it (a short zero-hold alarm nested inside a long one) is odd enough to live
+// with.
+void test_a_short_alarm_ending_inside_a_long_one_steps_down(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kOverlapping);
+  const State before = s.update(at(kMonday2026, 6u, 29u), kOverlapping);
+  const State after = s.update(at(kMonday2026, 6u, 30u), kOverlapping);
+  TEST_ASSERT_EQUAL_FLOAT(0.8f, before.progress);   // short alarm, 4/5 up
+  TEST_ASSERT_EQUAL_FLOAT(0.5f, after.progress);    // long ramp alone, 30/60
+}
+
+void test_overlap_follows_the_furthest_along_window(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kOverlapping);
+  // 06:27 is 2 min into A's 5 min ramp (0.4) but 27 min into B's 60 (0.45).
+  const State st = s.update(at(kMonday2026, 6u, 27u), kOverlapping);
+  TEST_ASSERT_EQUAL_FLOAT(0.45f, st.progress);
+}
+
+// Cancelling used to stop one occurrence only, and the lamp came back on
+// minutes later when a sibling alarm became the active one.
+void test_cancel_stops_every_overlapping_occurrence(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kOverlapping);
+  (void)s.update(at(kMonday2026, 6u, 26u), kOverlapping);
+  s.cancel(at(kMonday2026, 6u, 26u), kOverlapping);
+  for (uint32_t minute = 27u; minute <= 59u; ++minute) {
+    TEST_ASSERT_TRUE(
+        Phase::Idle ==
+        s.update(at(kMonday2026, 6u, minute), kOverlapping).phase);
+  }
+  TEST_ASSERT_TRUE(Phase::Idle ==
+                   s.update(at(kMonday2026, 7u, 0u), kOverlapping).phase);
+}
+
+void test_cancel_with_overlap_still_leaves_tomorrow_armed(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kOverlapping);
+  s.cancel(at(kMonday2026, 6u, 26u), kOverlapping);
+  TEST_ASSERT_TRUE(
+      Phase::Ramping ==
+      s.update(at(kMonday2026 + 7u, 6u, 30u), kOverlapping).phase);
+}
+
+// A manual run and an alarm can be live together; cancel must end both,
+// otherwise killing one hands the lamp straight to the other.
+void test_cancel_stops_a_manual_run_overlapping_an_alarm(void) {
+  Session s;
+  (void)s.update(at(kMonday2026, 3u, 0u), kWeekdayAlarm);
+  s.startManual(at(kMonday2026, 6u, 40u), 20u, 5u);
+  s.cancel(at(kMonday2026, 6u, 45u), kWeekdayAlarm);
+  TEST_ASSERT_FALSE(s.manualRunning());
+  TEST_ASSERT_TRUE(Phase::Idle ==
+                   s.update(at(kMonday2026, 6u, 50u), kWeekdayAlarm).phase);
+  TEST_ASSERT_TRUE(Phase::Idle ==
+                   s.update(at(kMonday2026, 7u, 5u), kWeekdayAlarm).phase);
+}
+
 void test_weekend_alarm_fires_only_at_the_weekend(void) {
   constexpr std::array<Alarm, 1> weekend{{
       {9u, 0u, static_cast<uint8_t>(kSat | kSun), 30u, 10u, true},
@@ -270,6 +361,12 @@ int main(int, char **) {
   RUN_TEST(test_cancel_stops_a_manual_ramp);
   RUN_TEST(test_cancelling_a_manual_ramp_leaves_the_alarm_armed);
   RUN_TEST(test_zero_length_ramp_goes_straight_to_hold);
+  RUN_TEST(test_overlap_is_never_worse_than_either_alarm_alone);
+  RUN_TEST(test_a_short_alarm_ending_inside_a_long_one_steps_down);
+  RUN_TEST(test_overlap_follows_the_furthest_along_window);
+  RUN_TEST(test_cancel_stops_every_overlapping_occurrence);
+  RUN_TEST(test_cancel_with_overlap_still_leaves_tomorrow_armed);
+  RUN_TEST(test_cancel_stops_a_manual_run_overlapping_an_alarm);
   RUN_TEST(test_weekend_alarm_fires_only_at_the_weekend);
   return UNITY_END();
 }

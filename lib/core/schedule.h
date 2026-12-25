@@ -50,11 +50,23 @@ struct Window {
   return static_cast<uint8_t>((day + 3u) % 7u);
 }
 
-// The alarm occurrence covering `nowLocal`, if any. Occurrences starting
-// yesterday are considered too, so an alarm shortly after midnight can have a
-// ramp that begins the previous evening.
-[[nodiscard]] std::optional<Window> activeWindow(uint32_t nowLocal,
-                                                 std::span<const Alarm> alarms);
+// Everything the alarm table amounts to at one instant.
+struct Activity {
+  bool any = false;
+  State state{Phase::Idle, 0.0f};
+  uint32_t latestEnd = 0u;  // latest end among the occurrences active now
+};
+
+// Alarm occurrences may overlap, and when they do the **brightest wins**:
+// `state` is the furthest-along of them. That keeps output monotonic through
+// a cluster of alarms — without it, a second alarm opening its window would
+// hijack the lamp at whatever progress it happened to be at, dropping a
+// half-finished sunrise back to darkness.
+//
+// `latestEnd` is what cancellation needs: stopping only one occurrence lets a
+// sibling switch the lamp back on moments later.
+[[nodiscard]] Activity activityAt(uint32_t nowLocal,
+                                  std::span<const Alarm> alarms);
 
 class Session {
  public:
@@ -63,9 +75,10 @@ class Session {
   // and manual-run state held here.
   [[nodiscard]] State update(uint32_t nowLocal, std::span<const Alarm> alarms);
 
-  // Stop whatever is running now. Affects only the occurrence in progress —
-  // tomorrow's alarm is untouched, and there is no disabled state to get
-  // stuck in. Does nothing when the lamp is already idle.
+  // Stop everything running now — every overlapping occurrence and any manual
+  // run, not just one of them. Affects only what is in progress; tomorrow's
+  // alarm is untouched, and there is no disabled state to get stuck in. Does
+  // nothing when the lamp is already idle.
   void cancel(uint32_t nowLocal, std::span<const Alarm> alarms);
 
   // Begin a ramp immediately, independent of any alarm. Takes precedence over
@@ -83,9 +96,10 @@ class Session {
   // any occurrence already under way. See TODO-RK-005.
   bool firstUpdateDone_ = false;
 
-  // Identifies a suppressed occurrence by its end time, which is unique per
-  // occurrence and expires on its own once that moment passes.
-  std::optional<uint32_t> cancelledEnd_;
+  // Stay dark until this moment. Set from Activity::latestEnd, so a cancel
+  // covers every occurrence that was running — and expires on its own, which
+  // is what keeps "cancel today" from touching tomorrow.
+  std::optional<uint32_t> suppressUntil_;
   std::optional<Window> manual_;
 };
 

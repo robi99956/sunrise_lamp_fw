@@ -49,9 +49,9 @@ std::optional<Window> windowFor(const Alarm& alarm, uint32_t day,
 
 }  // namespace
 
-std::optional<Window> activeWindow(uint32_t nowLocal,
-                                   std::span<const Alarm> alarms) {
+Activity activityAt(uint32_t nowLocal, std::span<const Alarm> alarms) {
   const uint32_t today = nowLocal / kSecondsPerDay;
+  Activity result;
 
   // Three candidate days, because a window can straddle midnight in either
   // direction, and the weekday mask always refers to the day the alarm goes
@@ -59,19 +59,30 @@ std::optional<Window> activeWindow(uint32_t nowLocal,
   //   tomorrow  — an alarm at 00:15 with a 30 min ramp starts at 23:45 today
   //   today     — the ordinary case
   //   yesterday — an alarm at 23:50 with a 30 min hold ends at 00:20 today
+  // Every alarm is evaluated — no early exit. Overlapping occurrences resolve
+  // by brightest-wins, which cannot be decided without seeing all of them.
   for (const Alarm& alarm : alarms) {
     for (uint32_t offset = 0u; offset < 3u; ++offset) {
       if (today + 1u < offset) {
         continue;  // guards the epoch edge
       }
       const uint32_t day = today + 1u - offset;
-      if (const std::optional<Window> window = windowFor(alarm, day, nowLocal);
-          window.has_value()) {
-        return window;
+      const std::optional<Window> window = windowFor(alarm, day, nowLocal);
+      if (!window.has_value()) {
+        continue;
       }
+
+      if (window->end > result.latestEnd) {
+        result.latestEnd = window->end;
+      }
+      const State candidate = stateWithin(*window, nowLocal);
+      if (!result.any || candidate.progress > result.state.progress) {
+        result.state = candidate;
+      }
+      result.any = true;
     }
   }
-  return std::nullopt;
+  return result;
 }
 
 void Session::startManual(uint32_t nowLocal, uint16_t rampMinutes,
@@ -83,13 +94,14 @@ void Session::startManual(uint32_t nowLocal, uint16_t rampMinutes,
 }
 
 void Session::cancel(uint32_t nowLocal, std::span<const Alarm> alarms) {
-  if (manual_.has_value() && nowLocal < manual_->end) {
-    manual_.reset();
-    return;
-  }
-  if (const std::optional<Window> window = activeWindow(nowLocal, alarms);
-      window.has_value()) {
-    cancelledEnd_ = window->end;
+  // A manual run and one or more alarm occurrences can all be live at once.
+  // Cancel means dark, so every one of them is stopped — stopping only the
+  // one currently driving the lamp would let the next take over unprompted.
+  manual_.reset();
+
+  const Activity activity = activityAt(nowLocal, alarms);
+  if (activity.any) {
+    suppressUntil_ = activity.latestEnd;
   }
 }
 
@@ -102,22 +114,23 @@ State Session::update(uint32_t nowLocal, std::span<const Alarm> alarms) {
     }
   }
 
-  const std::optional<Window> window = activeWindow(nowLocal, alarms);
+  const Activity activity = activityAt(nowLocal, alarms);
 
   if (!firstUpdateDone_) {
     firstUpdateDone_ = true;
-    if (window.has_value()) {
-      cancelledEnd_ = window->end;
+    if (activity.any) {
+      suppressUntil_ = activity.latestEnd;
     }
   }
 
-  if (!window.has_value()) {
-    return kIdle;
+  if (suppressUntil_.has_value()) {
+    if (nowLocal < *suppressUntil_) {
+      return kIdle;
+    }
+    suppressUntil_.reset();
   }
-  if (cancelledEnd_.has_value() && *cancelledEnd_ == window->end) {
-    return kIdle;
-  }
-  return stateWithin(*window, nowLocal);
+
+  return activity.any ? activity.state : kIdle;
 }
 
 }  // namespace schedule
