@@ -10,13 +10,13 @@ re-verify before trusting that document; it is not grounds to distrust everythin
 
 | Read this | When | Sync marker |
 |---|---|---|
-| [../CLAUDE.md](../CLAUDE.md) | Always — every session starts here | 2026-12-25, d8fd308 + uncommitted |
-| [conventions.md](conventions.md) | Before writing or reviewing any code | 2026-12-25, d8fd308 |
-| [glossary.md](glossary.md) | A term from lighting, LED hardware, or the ESP32 is unfamiliar | 2026-12-22, d8fd308 |
-| [../docs/requirements.md](../docs/requirements.md) | Deciding what to build, or questioning whether a decision still holds | 2026-12-25, d8fd308 + uncommitted |
-| [../docs/power-stage.md](../docs/power-stage.md) | Anything touching GPIO assignment, PWM, the circuit, or parts | 2026-12-22, d8fd308 |
-| [../TODO.md](../TODO.md) | Looking for open problems, or found one worth recording | 2026-12-25, d8fd308 |
-| [diary.md](diary.md) | Checking how an earlier correction was resolved | 2026-12-22, d8fd308 |
+| [../CLAUDE.md](../CLAUDE.md) | Always — every session starts here | 2026-12-26, 33538a6 + uncommitted |
+| [conventions.md](conventions.md) | Before writing or reviewing any code | 2026-12-26, 33538a6 + uncommitted |
+| [glossary.md](glossary.md) | A term from lighting, LED hardware, or the ESP32 is unfamiliar | 2026-12-22, 33538a6 |
+| [../docs/requirements.md](../docs/requirements.md) | Deciding what to build, or questioning whether a decision still holds | 2026-12-25, 33538a6 |
+| [../docs/power-stage.md](../docs/power-stage.md) | Anything touching GPIO assignment, PWM, the circuit, or parts | 2026-12-22, 33538a6 |
+| [../TODO.md](../TODO.md) | Looking for open problems, or found one worth recording | 2026-12-25, 33538a6 |
+| [diary.md](diary.md) | Checking how an earlier correction was resolved | 2026-12-22, 33538a6 |
 | [plans/](plans/) | Work is in progress, or a plan needs writing | — |
 
 ## Skills

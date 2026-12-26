@@ -126,6 +126,7 @@ this block.
 | `lib/core/library.json` | The strict warning set for the library — duplicated from `platformio.ini`'s `[strict]`. Keep the two in step. |
 | `src/main.cpp` | Arduino glue: GPIO setup, LEDC attach. Currently initialises all five channels off and nothing else. |
 | `src/arduino_quiet.h` | The only place `<Arduino.h>` is included. **Never include it directly** — see `agent/conventions.md`. |
+| `src/credentials.h` | Wi-Fi credentials from build-time environment variables. The only file allowed to use macros. Builds fine when they are unset. |
 | `test/test_*/` | Host-side tests for `lib/core`, run by the `native` environment. One directory per unit. |
 
 **The rule that makes this worth having:** anything that is pure computation — ramp curves, colour

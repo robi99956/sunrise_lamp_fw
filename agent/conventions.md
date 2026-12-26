@@ -1,10 +1,14 @@
 # Conventions
 
-**Sync marker:** 2026-12-25, commit d8fd308.
+**Sync marker:** 2026-12-26, commit 33538a6 plus uncommitted changes to this file.
 
-**Parts of this file are still provisional** — only the toolchain and testing sections have been
-exercised by real code. Anything marked *(provisional)* or *(unverified)* must be confirmed before
-it is treated as settled.
+Everything here is now followed by real code rather than proposed for it. Two caveats worth
+keeping in mind:
+
+- **The error-handling rules are barely exercised.** There is very little error handling yet, so
+  those rules are intent more than practice.
+- **None of this has run on hardware.** These are rules about source code; what the lamp does is
+  a separate question entirely, and the answer to it comes from Robert, not from a clean build.
 
 ## Language and toolchain
 
@@ -30,7 +34,7 @@ it is treated as settled.
   anywhere in build, flash, test or monitor. PlatformIO Core is a standalone CLI and satisfies
   this; the VS Code extension is not used.
 
-## Naming *(provisional)*
+## Naming
 
 | Kind | Convention |
 |---|---|
@@ -41,6 +45,15 @@ it is treated as settled.
 | Constants | `kPascalCase` |
 | Private members | trailing underscore — `brightness_` |
 | Macros | `UPPER_SNAKE` — avoid; prefer `constexpr` |
+
+**Why `k` on constants.** Without it, constants and types are spelled the same way, appear in the
+same positions, and neither is declared near its use — so `DutyMax` reads like a type at a glance
+where `kDutyMax` cannot. The prefix is otherwise arbitrary (it is Google's convention, `k` for
+*konstant*), and it was kept for that one reason.
+
+`UPPER_SNAKE` would be the traditional alternative, but it is reserved here for macros. Reusing it
+for constants would blur the distinction that actually matters: macros ignore scope and type, and
+`src/credentials.h` is the only file permitted to have any.
 
 ## The C++ subset
 
@@ -176,6 +189,36 @@ own `library.json` carrying a copy of the 30-flag warning list (see below), so a
 would mean a third copy of that list to keep in step. Domain boundaries live in **namespaces**,
 not directories: the directory is a build artefact, the namespace is the meaning. `lib/core/` can
 hold `namespace light` and a scheduling namespace side by side without confusion.
+
+## Secrets
+
+Wi-Fi credentials — and anything like them later — reach the build through **environment
+variables**, never through a file in the repository.
+
+```
+credentials.env.example   placeholders, committed, documents the variable names
+        ↓  copied outside the repo, filled in, sourced before building
+platformio.ini            -DSUNRISE_WIFI_SSID='"${sysenv.SUNRISE_WIFI_SSID}"'
+        ↓
+src/credentials.h         credentials::kWifiSsid / kWifiPassword / kWifiConfigured
+```
+
+Three rules, in order of importance:
+
+1. **The build must succeed when the variables are unset.** This is not politeness, it is what
+   makes the project workable: the agent can never hold the credentials, and if a missing value
+   were a hard error the agent could never compile or test its own work. Unset means
+   `kWifiConfigured` is false and the lamp does not join a network. Do not "improve" this into an
+   `#error`.
+2. **`build_src_flags` only, never `build_flags`.** `lib/core` must stay compilable by the host
+   tests, and a secret is hardware-side configuration. Nothing in `lib/` may ever need one.
+3. **Macros live in `src/credentials.h` and nowhere else.** The preprocessor is the only way a
+   build-time value can reach the source, so the macros are converted to `constexpr` on arrival
+   and then `#undef`ed — see rule B7. No other file should mention `SUNRISE_WIFI_*`.
+
+`.gitignore` covers `*.env` with a `!*.env.example` exception, plus `.devenv_exclude/`. A
+filled-in copy left in the repo root cannot be committed by accident; keeping it outside the repo
+is safer still.
 
 ## Testing
 
